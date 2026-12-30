@@ -1,0 +1,73 @@
+// =====================================================================
+// Final Career Simulation - Healthcare Data Analysis
+// DAX measures for the semantic model  Tonia_healthcare_sm
+// Home table for all measures: fact_admission
+// Author: Tonia D. Coleman  |  October 2026
+// =====================================================================
+
+// ---------- Core volume and billing KPIs (from class) ----------
+
+Total Admissions =
+COUNTROWS ( fact_admission )                                   // Format: Whole number
+
+Total Billed =
+SUM ( fact_admission[Billing Amount] )                          // Format: Currency
+
+Average Billed per Admission =
+AVERAGE ( fact_admission[Billing Amount] )                      // Format: Currency
+
+Max Billed Amount =
+MAX ( fact_admission[Billing Amount] )                          // Format: Currency
+
+Average Length of Stay =
+AVERAGE ( fact_admission[Length of stay] )                      // Format: Decimal, 2 places
+
+// ---------- Admission type (from class) ----------
+
+Emergency Admissions =
+CALCULATE ( [Total Admissions], fact_admission[Admission Type] = "Emergency" )
+
+Elective Admissions =
+CALCULATE ( [Total Admissions], fact_admission[Admission Type] = "Elective" )
+
+Emergency Admission % =
+DIVIDE ( [Emergency Admissions], [Total Admissions], 0 )        // Format: Percentage, 2 places
+
+// ---------- Filtered and time-intelligence measures (from class) ----------
+
+Total Billed (Medicare) =
+CALCULATE ( [Total Billed], dim_insurance[Insurance Provider] = "Medicare" )
+
+Total Admissions YTD =
+TOTALYTD ( [Total Admissions], dim_date[Date] )                 // Requires dim_date marked as date table
+
+// Uses the INACTIVE Discharge Date relationship only inside this measure
+Total Billed by Discharge =
+CALCULATE (
+    [Total Billed],
+    USERELATIONSHIP ( dim_date[Date], fact_admission[Discharge Date] )
+)
+
+// ---------- My additions for the final dashboard ----------
+
+Unique Patients =
+DISTINCTCOUNT ( fact_admission[patient_id] )                    // Format: Whole number
+
+Average Patient Age =
+AVERAGEX ( fact_admission, RELATED ( dim_patient[Age] ) )       // Format: Decimal, 1 place
+
+Abnormal Test % =
+DIVIDE (
+    CALCULATE ( [Total Admissions], fact_admission[Test Results] = "Abnormal" ),
+    [Total Admissions],
+    0
+)                                                               // Format: Percentage, 2 places
+
+Urgent Admissions =
+CALCULATE ( [Total Admissions], fact_admission[Admission Type] = "Urgent" )
+
+Total Admissions PY =
+CALCULATE ( [Total Admissions], SAMEPERIODLASTYEAR ( dim_date[Date] ) )
+
+Admissions YoY % =
+DIVIDE ( [Total Admissions] - [Total Admissions PY], [Total Admissions PY] )   // Format: Percentage, 2 places

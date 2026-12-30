@@ -1,0 +1,18 @@
+{
+  "name": "Baldwin Grocery Analytics",
+  "dataColors": ["#4B2E83", "#1B998B", "#F4A259", "#E4572E", "#44546A", "#8E7DBE", "#7BC8A4", "#B8B8D1"],
+  "background": "#FFFFFF",
+  "foreground": "#252423",
+  "tableAccent": "#4B2E83",
+  "good": "#1B998B",
+  "neutral": "#F4A259",
+  "bad": "#E4572E",
+  "maximum": "#4B2E83",
+  "center": "#F4A259",
+  "minimum": "#E9E4F5",
+  "textClasses": {
+    "title":   { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#252423" },
+    "label":   { "fontFace": "Segoe UI", "fontSize": 10, "color": "#252423" },
+    "callout": { "fontFace": "Segoe UI Semibold", "fontSize": 28, "color": "#4B2E83" }
+  }
+}

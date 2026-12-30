@@ -1,0 +1,79 @@
+// =============================================================================
+// dax_measures.dax  -  every measure used in the Baldwin / Stop & Shop dashboard
+// HOW TO USE: Power BI Desktop > Report view > Home > "New measure", then paste
+// ONE measure at a time (each starts with its name followed by " = ").
+// Create them all in the fact table (fact_sales_lines) or in a blank table
+// called "_Measures" (Home > Enter Data > name it _Measures > Load).
+// WHAT IS A MEASURE?  A calculation that is re-evaluated for every cell/bar/
+// card on a visual, in the "filter context" of that visual (the slicers,
+// axis values, and filters currently applied). Unlike a calculated column it
+// stores no data - it computes on demand, so the model stays small and fast.
+// =============================================================================
+
+// ---------- 1. BASE MEASURES ----------
+Net Sales = SUM ( fact_sales_lines[net_sales] )
+Gross Sales = SUM ( fact_sales_lines[gross_sales] )
+Discounts = SUM ( fact_sales_lines[discount_amount] )
+Gross Margin $ = SUM ( fact_sales_lines[gross_margin] )
+Gross Margin % = DIVIDE ( [Gross Margin $], [Net Sales] )
+Orders = DISTINCTCOUNT ( fact_sales_lines[order_id] )
+Average Order Value = DIVIDE ( [Net Sales], [Orders] )
+Items per Order = DIVIDE ( COUNTROWS ( fact_sales_lines ), [Orders] )
+Discount Rate % = DIVIDE ( [Discounts], [Gross Sales] )
+
+// ---------- 2. TIME INTELLIGENCE (needs dim_date marked as the Date table) ----------
+Net Sales LY = CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+Sales YoY % = DIVIDE ( [Net Sales] - [Net Sales LY], [Net Sales LY] )
+Net Sales YTD = TOTALYTD ( [Net Sales], dim_date[date] )
+Net Sales PY YTD = CALCULATE ( [Net Sales YTD], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+YTD Growth % = DIVIDE ( [Net Sales YTD] - [Net Sales PY YTD], [Net Sales PY YTD] )
+// NOTE: use [Sales YoY %] on visuals that have months on the axis. For a single
+// KPI card use [YTD Growth %] - on a card with no date filter, "last year" of a
+// 21-month range is not meaningful.
+
+// ---------- 3. MIX / SHARE MEASURES ----------
+Online Sales = CALCULATE ( [Net Sales], fact_sales_lines[is_online] = 1 )
+Online Share % = DIVIDE ( [Online Sales], [Net Sales] )
+Private Label Sales = CALCULATE ( [Net Sales], dim_product[is_private_label] = 1 )
+Private Label Share % = DIVIDE ( [Private Label Sales], [Net Sales] )
+Private Label Margin % = DIVIDE ( CALCULATE ( [Gross Margin $], dim_product[is_private_label] = 1 ), [Private Label Sales] )
+National Brand Margin % = DIVIDE ( CALCULATE ( [Gross Margin $], dim_product[is_private_label] = 0 ), CALCULATE ( [Net Sales], dim_product[is_private_label] = 0 ) )
+SNAP Sales = CALCULATE ( [Net Sales], fact_sales_lines[is_snap] = 1 )
+SNAP Share % = DIVIDE ( [SNAP Sales], [Net Sales] )
+Loyalty Sales = CALCULATE ( [Net Sales], fact_sales_lines[customer_id] <> 0 )
+Loyalty Share % = DIVIDE ( [Loyalty Sales], [Net Sales] )
+// "% of total" for whatever is on the axis (store, department...): ALLSELECTED keeps
+// the slicers the user chose but ignores the bar/row itself.
+Share of Selected Sales % = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], ALLSELECTED () ) )
+
+// ---------- 4. CUSTOMER MEASURES ----------
+Active Members = CALCULATE ( DISTINCTCOUNT ( fact_sales_lines[customer_id] ), fact_sales_lines[customer_id] <> 0 )
+Sales per Active Member = DIVIDE ( [Loyalty Sales], [Active Members] )
+// New Members uses the INACTIVE relationship dim_customer[signup_date] -> dim_date[date].
+// USERELATIONSHIP switches it on for this one measure only ("role-playing dimension").
+New Members = CALCULATE ( COUNTROWS ( dim_customer ), USERELATIONSHIP ( dim_customer[signup_date], dim_date[date] ), dim_customer[customer_id] <> 0 )
+Total Members = CALCULATE ( COUNTROWS ( dim_customer ), dim_customer[customer_id] <> 0, FILTER ( ALL ( dim_customer ), dim_customer[signup_date] <= MAX ( dim_date[date] ) ) )
+Customer Acquisition Rate % = DIVIDE ( [New Members], [Total Members] - [New Members] )
+
+// ---------- 5. FOCUS STORE (Baldwin #2577) ----------
+Baldwin Net Sales = CALCULATE ( [Net Sales], dim_store[is_focus_store] = 1 )
+Baldwin Share of 5-Store Sales % = DIVIDE ( [Baldwin Net Sales], CALCULATE ( [Net Sales], ALL ( dim_store ) ) )
+
+// ---------- 6. TARGETS (my own benchmarks, compared with actual results) & STATUS ----------
+Target Sales Growth % = 0.015
+Target AOV = 60
+Target Online Share % = 0.11
+Target Private Label Share % = 0.40
+Target SNAP Share % = 0.053
+Target Gross Margin % = 0.27
+Target Loyalty Share % = 0.75
+Target New Members per Month = 150
+Online Share Status = IF ( [Online Share %] >= [Target Online Share %], "At / above target", "Below target" )
+Private Label Status = IF ( [Private Label Share %] >= [Target Private Label Share %], "At / above target", "Below target" )
+Growth Status = IF ( [YTD Growth %] >= [Target Sales Growth %], "At / above target", "Below target" )
+Margin Status = IF ( [Gross Margin %] >= [Target Gross Margin %], "At / above target", "Below target" )
+
+// ---------- 7. SORT / HELPER COLUMNS (do in Data view, not as measures) ----------
+// dim_date[month_name]  -> Column tools > Sort by column > month_num
+// dim_date[day_of_week] -> Sort by column > day_of_week_num
+// fact_sales_lines[daypart] already sorts correctly (labels start with 1..5).
